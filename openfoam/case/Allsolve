@@ -1,0 +1,12 @@
+#!/bin/bash
+set -eu
+cd "$(dirname "$0")"
+test -f .initialised || { echo "Run bash Allinitialise first."; exit 1; }
+test ! -e log.crowdCentralFoam || { echo "A solver log already exists. Stop to preserve the previous run."; exit 1; }
+command -v crowdCentralFoam >/dev/null
+echo "Running crowdCentralFoam. Output is saved to log.crowdCentralFoam."
+if ! crowdCentralFoam > log.crowdCentralFoam 2>&1; then
+    tail -n 60 log.crowdCentralFoam; exit 1
+fi
+tail -n 30 log.crowdCentralFoam
+echo "Solver process completed. Inspect the fields and population balance next."

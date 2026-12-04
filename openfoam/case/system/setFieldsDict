@@ -1,0 +1,22 @@
+FoamFile
+{
+    version 2.0;
+    format ascii;
+    class dictionary;
+    object setFieldsDict;
+}
+defaultFieldValues
+(
+    volScalarFieldValue rho 0
+);
+regions
+(
+    boxToCell
+    {
+        box (1 2 -0.01) (4 7 1.01);
+        fieldValues
+        (
+            volScalarFieldValue rho 1;
+        );
+    }
+);

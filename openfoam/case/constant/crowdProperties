@@ -1,0 +1,34 @@
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    object      crowdProperties;
+}
+
+// Placeholder values, not calibrated against data.
+
+uMax            1.34;   // free walking speed [m/s]
+rhoMax          5.4;    // density at which walking stops [ped/m^3], numerically ped/m^2 for 1 m thickness
+tau             0.5;    // relaxation time towards the desired velocity [s]
+
+// Crowd pressure p = c0^2 rhoMax/gamma (rho/rhoMax)^gamma
+c0              1.5;    // wave speed at rhoMax [m/s]
+gamma           2;
+rhoMin          1e-3;   // low-density velocity regularisation threshold [ped/m^3]
+
+// Distance-field direction towards these exits; inspect the route field.
+exitPatches     (exit1 exit2);
+
+route
+{
+    method          advectionDiffusion;   // approximate distance calculation
+
+    advectionDiffusionCoeffs
+    {
+        method          Poisson;          // initial guess
+        epsilon         0.1;
+        tolerance       1e-3;
+        maxIter         20;
+    }
+}

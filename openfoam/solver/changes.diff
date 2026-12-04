@@ -1,0 +1,283 @@
+--- uploaded/crowdCentralFoam.C
++++ openfoam13/crowdCentralFoam.C
+@@ -30,9 +30,9 @@
+     with
+         p       = c0^2 rhoMax/gamma (rho/rhoMax)^gamma    crowd pressure
+         Ue(rho) = uMax max(1 - rho/rhoMax, 0)             desired speed
+-        e                                                 unit vector along the
+-                                                          shortest path to the
+-                                                          nearest exit patch
++        e                                                 unit vector from the negative
++                                                          gradient of exit distance
++                                                          (selected patchDistMethod)
+ 
+     Compared with rhoCentralFoam there is no energy equation, no
+     thermophysical model and no viscous or turbulence terms.
+@@ -53,8 +53,12 @@
+ #include "fvcFlux.H"
+ #include "fvm.H"
+ 
++#include "patchDistMethod.H"
++#include "fvSchemes.H"
++#include "wordReList.H"
++#include "calculatedFvPatchFields.H"
++
+ using namespace Foam;
+-#include "patchDistMethod.H"
+ 
+ // * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
+ 
+@@ -64,14 +68,14 @@
+ //- Limited reconstruction of vf on faces, from the owner (dir = +1) or the
+ //  neighbour (dir = -1) side. Same as rhoCentralFoam's directionInterpolate.H
+ template<class Type>
+-tmp<GeometricField<Type, fvsPatchField, surfaceMesh>> interpolate
++tmp<SurfaceField<Type>> interpolate
+ (
+-    const GeometricField<Type, fvPatchField, volMesh>& vf,
++    const VolField<Type>& vf,
+     const surfaceScalarField& dir,
+     const word& reconFieldName = word::null
+ )
+ {
+-    tmp<GeometricField<Type, fvsPatchField, surfaceMesh>> tsf
++    tmp<SurfaceField<Type>> tsf
+     (
+         fvc::interpolate
+         (
+@@ -109,7 +113,7 @@
+     // * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
+ 
+     word fluxScheme("Kurganov");
+-    mesh.schemesDict().readIfPresent("fluxScheme", fluxScheme);
++    mesh.schemes().dict().readIfPresent("fluxScheme", fluxScheme);
+     if (fluxScheme != "Tadmor" && fluxScheme != "Kurganov")
+     {
+         FatalErrorInFunction
+@@ -148,9 +152,9 @@
+         surfaceScalarField p_neg("p_neg", pCoeff*pow(rho_neg/rhoMax, gamma));
+ 
+         surfaceScalarField phiv_pos("phiv_pos", U_pos & mesh.Sf());
+-        phiv_pos.setOriented(false);
++
+         surfaceScalarField phiv_neg("phiv_neg", U_neg & mesh.Sf());
+-        phiv_neg.setOriented(false);
++
+ 
+         // Wave speed c = sqrt(dp/drho)
+         surfaceScalarField cSf_pos
+@@ -208,25 +212,25 @@
+         {
+             scalarField sumAmaxSf(fvc::surfaceSum(amaxSf)().primitiveField());
+             CoNum =
+-                0.5*gMax(sumAmaxSf/mesh.V().field())*runTime.deltaTValue();
++                0.5*gMax(sumAmaxSf/mesh.V().primitiveField())*runTime.deltaTValue();
+             meanCoNum =
+-                0.5*(gSum(sumAmaxSf)/gSum(mesh.V().field()))
++                0.5*(gSum(sumAmaxSf)/gSum(mesh.V().primitiveField()))
+                *runTime.deltaTValue();
+         }
+         Info<< "Mean and max Courant Numbers = "
+             << meanCoNum << " " << CoNum << endl;
+ 
+         #include "readTimeControls.H"
+-        #include "setDeltaT.H"
++        #include "setCrowdDeltaT.H"
+ 
+         ++runTime;
+ 
+-        Info<< "Time = " << runTime.timeName() << nl << endl;
++        Info<< "Time = " << runTime.name() << nl << endl;
+ 
+         phi = aphiv_pos*rho_pos + aphiv_neg*rho_neg;
+ 
+         surfaceVectorField phiU(aphiv_pos*rhoU_pos + aphiv_neg*rhoU_neg);
+-        phiU.setOriented(true);
++
+ 
+         surfaceVectorField phiUp(phiU + (a_pos*p_pos + a_neg*p_neg)*mesh.Sf());
+ 
+@@ -268,7 +272,9 @@
+ 
+         runTime.write();
+ 
+-        runTime.printExecutionTime(Info);
++        Info<< "ExecutionTime = " << runTime.elapsedCpuTime() << " s"
++            << "  ClockTime = " << runTime.elapsedClockTime() << " s"
++            << nl << endl;
+     }
+ 
+     Info<< "End\n" << endl;
+--- uploaded/createFields.H
++++ openfoam13/createFields.H
+@@ -20,7 +20,7 @@
+ const dimensionedScalar rhoMax("rhoMax", dimCrowdDensity, crowdProperties);
+ const dimensionedScalar tau("tau", dimTime, crowdProperties);
+ const dimensionedScalar c0("c0", dimVelocity, crowdProperties);
+-const scalar gamma(crowdProperties.get<scalar>("gamma"));
++const scalar gamma(crowdProperties.lookup<scalar>("gamma"));
+ 
+ // Density below which a cell is treated as empty (velocity damped to zero)
+ const dimensionedScalar rhoMin
+@@ -39,7 +39,7 @@
+     IOobject
+     (
+         "rho",
+-        runTime.timeName(),
++        runTime.name(),
+         mesh,
+         IOobject::MUST_READ,
+         IOobject::AUTO_WRITE
+@@ -53,7 +53,7 @@
+     IOobject
+     (
+         "U",
+-        runTime.timeName(),
++        runTime.name(),
+         mesh,
+         IOobject::MUST_READ,
+         IOobject::AUTO_WRITE
+@@ -66,7 +66,7 @@
+     IOobject
+     (
+         "rhoU",
+-        runTime.timeName(),
++        runTime.name(),
+         mesh,
+         IOobject::NO_READ,
+         IOobject::NO_WRITE
+@@ -79,7 +79,7 @@
+     IOobject
+     (
+         "p",
+-        runTime.timeName(),
++        runTime.name(),
+         mesh,
+         IOobject::NO_READ,
+         IOobject::AUTO_WRITE
+@@ -90,14 +90,14 @@
+ 
+ surfaceScalarField pos
+ (
+-    IOobject("pos", runTime.timeName(), mesh),
++    IOobject("pos", runTime.name(), mesh),
+     mesh,
+     dimensionedScalar("pos", dimless, 1.0)
+ );
+ 
+ surfaceScalarField neg
+ (
+-    IOobject("neg", runTime.timeName(), mesh),
++    IOobject("neg", runTime.name(), mesh),
+     mesh,
+     dimensionedScalar("neg", dimless, -1.0)
+ );
+@@ -105,13 +105,16 @@
+ surfaceScalarField phi("phi", fvc::flux(rhoU));
+ 
+ 
+-// --- Route choice: walk along the shortest path to the nearest exit
++// --- Route choice: negative gradient of distance to selected exit patches.
++// The selected patchDistMethod defines this distance. A distance-to-patch
++// calculation alone does not establish globally shortest obstacle-aware paths;
++// inspect desiredDirection against the actual geometry before interpretation.
+ 
+ const labelHashSet exitPatchIDs
+ (
+     mesh.boundaryMesh().patchSet
+     (
+-        crowdProperties.get<wordRes>("exitPatches")
++        crowdProperties.lookup<wordReList>("exitPatches")
+     )
+ );
+ 
+@@ -122,14 +125,14 @@
+ }
+ 
+ Info<< "Calculating distance to exit patches "
+-    << crowdProperties.get<wordRes>("exitPatches") << nl << endl;
++    << crowdProperties.lookup<wordReList>("exitPatches") << nl << endl;
+ 
+ volScalarField exitDist
+ (
+     IOobject
+     (
+         "exitDist",
+-        runTime.timeName(),
++        runTime.name(),
+         mesh,
+         IOobject::NO_READ,
+         IOobject::NO_WRITE
+@@ -151,7 +154,7 @@
+     IOobject
+     (
+         "desiredDirection",
+-        runTime.timeName(),
++        runTime.name(),
+         mesh,
+         IOobject::NO_READ,
+         IOobject::NO_WRITE
+@@ -163,14 +166,14 @@
+ // Cell centres and volumes, for post-processing outside OpenFOAM
+ volVectorField cellCentres
+ (
+-    IOobject("cellCentres", runTime.timeName(), mesh),
++    IOobject("cellCentres", runTime.name(), mesh),
+     mesh.C(),
+     calculatedFvPatchVectorField::typeName
+ );
+ 
+ volScalarField cellVolume
+ (
+-    IOobject("cellVolume", runTime.timeName(), mesh),
++    IOobject("cellVolume", runTime.name(), mesh),
+     mesh,
+     dimensionedScalar(dimVolume, Zero)
+ );
+--- uploaded/setCrowdDeltaT.H
++++ openfoam13/setCrowdDeltaT.H
+@@ -0,0 +1,20 @@
++// Courant-based adaptive time step for this standalone crowd solver.
++// No fvModels are constructed here: its relaxation source is coded directly.
++// Retain the Foundation v13 general controller's 20% growth cap and maxCo cap.
++// This is not a local time-stepping (LTS) method.
++if (adjustTimeStep)
++{
++    scalar crowdDeltaT = 1.2*runTime.deltaTValue();
++
++    if (CoNum > small)
++    {
++        crowdDeltaT = min
++        (
++            crowdDeltaT,
++            maxCo/CoNum*runTime.deltaTValue()
++        );
++    }
++
++    runTime.setDeltaT(min(crowdDeltaT, maxDeltaT));
++    Info<< "deltaT = " << runTime.deltaTValue() << endl;
++}
+--- uploaded/Allwmake
++++ openfoam13/Allwmake
+@@ -0,0 +1,21 @@
++#!/bin/bash
++set -eu
++cd "$(dirname "$0")"
++if [ "${WM_PROJECT_VERSION:-}" != "13" ]; then
++    echo "Load OpenFOAM Foundation 13 first: source /opt/openfoam13/etc/bashrc"
++    exit 1
++fi
++if ! command -v wmake >/dev/null 2>&1; then
++    echo "wmake is unavailable in this shell."
++    exit 1
++fi
++if wmake > log.wmake 2>&1; then
++    echo "Build completed. Executable: ${FOAM_USER_APPBIN}/crowdCentralFoam"
++    ls -l "${FOAM_USER_APPBIN}/crowdCentralFoam"
++else
++    echo "Build failed. First errors:"
++    grep -n -m 12 'error:' log.wmake || true
++    echo "Final log lines:"
++    tail -n 40 log.wmake
++    exit 1
++fi

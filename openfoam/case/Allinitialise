@@ -1,0 +1,13 @@
+#!/bin/bash
+set -eu
+cd "$(dirname "$0")"
+test -d constant/polyMesh || { echo "Run bash Allmesh first."; exit 1; }
+test ! -d 0 || { echo "0 already exists; stop to preserve its fields."; exit 1; }
+command -v setFields >/dev/null
+python3 prepare_population.py
+cp -r 0.orig 0
+if ! setFields > log.setFields 2>&1; then
+    tail -n 50 log.setFields; exit 1
+fi
+touch .initialised
+echo "Initialisation completed; verify the solver's initial population before interpreting results."

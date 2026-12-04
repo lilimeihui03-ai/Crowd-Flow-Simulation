@@ -1,0 +1,20 @@
+# Generated meshes, time directories, and logs
+/case/constant/polyMesh/
+/case/0/
+/case/[1-9]*/
+/case/0.[0-9]*/
+/case/processor*/
+/case/postProcessing/
+/case/VTK/
+/case/room.msh
+/case/*.foam
+/case/log.*
+/case/population_setup.json
+/case/.initialised
+/solver/Make/linux*/
+/solver/lnInclude/
+/solver/log.*
+__pycache__/
+*.pyc
+*:Zone.Identifier
+.DS_Store

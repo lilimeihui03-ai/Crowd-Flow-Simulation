@@ -1,0 +1,7 @@
+* text=auto
+*.sh text eol=lf
+All* text eol=lf
+*.py text eol=lf
+*.C text eol=lf
+*.H text eol=lf
+*.geo text eol=lf

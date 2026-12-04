@@ -1,0 +1,30 @@
+#!/bin/bash
+set -eu
+cd "$(dirname "$0")"
+if [ "${WM_PROJECT_VERSION:-}" != "13" ]; then
+    echo "Load Foundation 13: source /opt/openfoam13/etc/bashrc"; exit 1
+fi
+for tool in gmsh gmshToFoam changeDictionary checkMesh python3; do
+    command -v "$tool" >/dev/null || { echo "Missing command: $tool"; exit 1; }
+done
+if [ -d constant/polyMesh ] || [ -d 0 ]; then
+    echo "Existing mesh/initial fields found. Stop to avoid overwriting them."; exit 1
+fi
+trap 'echo "Mesh setup stopped. Check the most recent log.* file."' ERR
+echo "1/5 Generating Gmsh mesh..."
+gmsh -3 room.geo -format msh2 -o room.msh > log.gmsh 2>&1
+echo "2/5 Checking physical groups and population normalisation..."
+python3 prepare_population.py
+echo "3/5 Converting mesh to OpenFOAM..."
+gmshToFoam room.msh > log.gmshToFoam 2>&1
+echo "4/5 Setting wall and empty patch types..."
+changeDictionary > log.changeDictionary 2>&1
+echo "5/5 Checking mesh quality..."
+checkMesh > log.checkMesh 2>&1
+if ! grep -q 'Mesh OK' log.checkMesh; then
+    tail -n 50 log.checkMesh
+    echo "Mesh check did not report Mesh OK. Stop here."; exit 1
+fi
+touch room20x10.foam
+echo "Mesh setup completed."
+tail -n 18 log.checkMesh
