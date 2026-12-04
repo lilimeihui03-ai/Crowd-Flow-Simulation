@@ -23,6 +23,10 @@ python python/main.py
 
 The packaged case uses a 20 m × 10 m room with two exits and a circular obstacle. It includes the original initial-field templates, Gmsh geometry, solver source, and scripts for mesh generation, initialization, and simulation. Use Ubuntu or WSL with **OpenFOAM Foundation 13**, Gmsh, and Python 3. Use ParaView to view the results.
 
+![Density maps from the two-exit OpenFOAM case at 0, 10, 18, and 60 seconds. The crowd splits around the obstacle and moves toward both exits.](figures/two-exit-density.png)
+
+*Cell density from the [OpenFOAM Foundation 13 rerun](https://github.com/lilimeihui03-ai/Crowd-Flow-Simulation/actions/runs/47429176997), with the same color scale across all four snapshots.*
+
 ```bash
 source /opt/openfoam13/etc/bashrc
 cd openfoam
