@@ -1,4 +1,6 @@
-crowdCentralFoam derives from rhoCentralFoam, part of OpenFOAM.
+This Foundation 13 port of crowdCentralFoam is based on the solver in
+Dr. Jingyi Zeng's lab repository (https://github.com/JingyiZeng/crowd-simulation).
+The lab solver derives from rhoCentralFoam, part of OpenFOAM.
 The original copyright and GPL notices are retained in solver/crowdCentralFoam.C.
 This repository includes a compatibility port for OpenFOAM Foundation 13 and an educational crowd-flow case.
 The code is distributed under GPL-3.0-or-later, without warranty.

@@ -155,7 +155,7 @@ The target direction is calculated at startup using `advectionDiffusion` distanc
 
 The underlying solver and case inputs were previously built and run on the user's Foundation 13 installation. That run had 9926 cells, passed `checkMesh`, and had an initial population integral of 15.0000007278. At 60 s, the remaining integral was 0.062017221. Mesh versions can change cell counts and normalization values.
 
-This repository reorganizes those files for GitHub. Packaging checks include Bash syntax, Python syntax, and preservation of the original solver/input files. The simulation has not been rerun in the packaging environment, which has no OpenFOAM or Gmsh installation. The new root `run.sh` has passed syntax checking but has not been executed end to end.
+The [GitHub Actions rerun](https://github.com/lilimeihui03-ai/Crowd-Flow-Simulation/actions/runs/47429176997) built the Foundation 13 port and ran `run.sh` from a fresh checkout. The regenerated mesh had 9,928 cells and passed `checkMesh`. The initial population integral was 14.9999998749, and the solver completed at 60 s with a remaining density integral of approximately 0.064. The [density figure](../figures/two-exit-density.png) uses fields from that run.
 
 Per-exit cumulative outflow, numerical wall fluxes, clipping-related population errors, and mesh/time-step convergence still require verification. A tiny positive density tail is not an individual pedestrian; changing the colour range does not remove the tail. Model parameters have not been calibrated against measured pedestrian data.
 
